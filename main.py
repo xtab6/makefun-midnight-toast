@@ -43,16 +43,33 @@ def clean_output_dir(path: str) -> None:
             os.remove(target)
 
 
-def main() -> int:
-    text = ENTRY
+def validate_entry(text: str) -> str | None:
+    """Return an error message when the entry breaks the gate, else None.
+
+    The gate is the competition's own: UTF-8 text of 1 to 600 characters,
+    not only whitespace, with a title line and a body a cook can follow.
+    """
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        return "entry is not encodable as UTF-8"
     chars = len(text)
     if not MIN_CHARS <= chars <= MAX_CHARS:
-        print(f"entry is {chars} chars, outside 1-600", file=sys.stderr)
-        return 1
+        return f"entry is {chars} chars, outside 1-600"
     if not text.strip():
-        print("entry is only whitespace", file=sys.stderr)
+        return "entry is only whitespace"
+    lines = [line for line in text.splitlines() if line.strip()]
+    if len(lines) < 2:
+        return "entry needs a title line and a body"
+    return None
+
+
+def main() -> int:
+    text = ENTRY
+    error = validate_entry(text)
+    if error is not None:
+        print(error, file=sys.stderr)
         return 1
-    text.encode("utf-8")
 
     out = output_dir()
     clean_output_dir(out)
@@ -63,7 +80,7 @@ def main() -> int:
         if fh.read() != text:
             print("round-trip mismatch", file=sys.stderr)
             return 1
-    print(f"wrote {dest} ({chars} chars)")
+    print(f"wrote {dest} ({len(text)} chars)")
     return 0
 
 
